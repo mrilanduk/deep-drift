@@ -292,6 +292,8 @@
   let sparks = [], clouds = [], bathers = [];
   let poops = [], pops = [], bonus = 0, splats = 0, lastPoop = 0;
   const POO_BONUS = 3;
+  const BATHER_SCALE = 1.6;                 // sunbathers drawn ~bird-sized
+  const BATHER_HALF = 20 * BATHER_SCALE;    // splat hit half-width, matches the art
 
   const TOWELS = ['#e8556d', '#3d8bd4', '#f5a623', '#5cc98f', '#d46cae'];
   const SKINS  = ['#eab890', '#c98a5f', '#f0cba3', '#9c6a45'];
@@ -656,7 +658,7 @@
       p.x  -= speed() * dt;                    // track the scrolling beach
       if (p.y >= H - FLOOR + 30){              // reached beach level
         for (const b of bathers){
-          if (!b.splatted && Math.abs(p.x - b.x) < 20){
+          if (!b.splatted && Math.abs(p.x - b.x) < BATHER_HALF){
             b.splatted = true; splats++; bonus += POO_BONUS;
             addPop(b.x, H - FLOOR + 18, '+' + POO_BONUS);
             blip(240, .16, .06); setTimeout(() => blip(170, .12, .05), 60);
@@ -783,10 +785,10 @@
   }
 
   function drawBather(b){
-    const y0 = H - FLOOR + 40;                 // towel baseline, on the sand
+    const y0 = H - FLOOR + 36;                 // towel baseline, on the sand
     ctx.save();
     ctx.translate(b.x, y0);
-    ctx.scale(b.flip, 1);
+    ctx.scale(b.flip * BATHER_SCALE, BATHER_SCALE);
 
     // towel (soft shadow + bright colour + a white stripe)
     ctx.fillStyle = 'rgba(120,85,45,.18)';
