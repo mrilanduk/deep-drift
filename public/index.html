@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Deep Drift</title>
+<style>
+  :root{
+    --abyss:#04121c;
+    --deep:#0a2a3c;
+    --reef:#16455a;
+    --lantern:#ffc95c;
+    --foam:#dff2f4;
+    --dim:rgba(223,242,244,.55);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(120% 80% at 50% 0%, #0d3247 0%, var(--abyss) 60%, #01080e 100%);
+    color:var(--foam);
+    font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    padding:16px; overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #stage{
+    position:relative;
+    aspect-ratio:2/3;
+    height:min(94vh,900px);
+    max-width:100%;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 0 0 1px rgba(223,242,244,.09), 0 30px 90px rgba(0,0,0,.7);
+    cursor:pointer;
+  }
+  canvas{display:block; width:100%; height:100%}
+
+  .hud{position:absolute; inset:0; pointer-events:none}
+
+  .score{
+    position:absolute; top:26px; left:0; right:0; text-align:center;
+    font-size:clamp(40px,9vh,68px); font-weight:200; letter-spacing:-.03em;
+    text-shadow:0 0 26px rgba(255,201,92,.45);
+    transition:transform .09s ease-out;
+  }
+  .score small{
+    display:block; font-size:11px; font-weight:600;
+    letter-spacing:.34em; text-transform:uppercase; color:var(--dim);
+    margin-top:2px; text-shadow:none;
+  }
+  .best{
+    position:absolute; top:22px; right:20px;
+    font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim);
+  }
+  .level{
+    position:absolute; top:22px; left:20px;
+    font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--lantern);
+  }
+  .banner{
+    position:absolute; top:44%; left:0; right:0; text-align:center;
+    font-size:13px; font-weight:600; letter-spacing:.34em; text-transform:uppercase;
+    color:var(--lantern); opacity:0;
+  }
+  .banner.show{animation:surge .95s ease-out}
+  @keyframes surge{
+    0%{opacity:0; transform:scale(.9)}
+    18%{opacity:1; transform:scale(1)}
+    70%{opacity:1}
+    100%{opacity:0; transform:scale(1.04)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .banner.show{animation:none; opacity:1}
+  }
+
+  .card{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; text-align:center; padding:28px;
+    background:linear-gradient(180deg, rgba(4,18,28,.15), rgba(4,18,28,.82));
+    pointer-events:auto;
+    transition:opacity .22s ease;
+  }
+  .card[hidden]{display:none}
+  h1{
+    font-size:clamp(30px,5.4vh,46px); font-weight:200;
+    letter-spacing:.42em; text-indent:.42em; text-transform:uppercase;
+  }
+  h1 span{color:var(--lantern)}
+  h2{font-size:22px; font-weight:300; letter-spacing:.02em}
+  p{font-size:13px; color:var(--dim); line-height:1.7; max-width:26ch}
+  .rule{width:52px; height:1px; background:var(--lantern); opacity:.7}
+  button{
+    margin-top:6px; padding:11px 26px;
+    background:transparent; color:var(--lantern);
+    border:1px solid rgba(255,201,92,.5); border-radius:999px;
+    font:inherit; font-size:12px; font-weight:600;
+    letter-spacing:.22em; text-transform:uppercase; cursor:pointer;
+    transition:background .18s, color .18s;
+  }
+  button:hover{background:rgba(255,201,92,.14)}
+  button:focus-visible{outline:2px solid var(--lantern); outline-offset:3px}
+  .hint{position:absolute; bottom:18px; left:0; right:0; text-align:center;
+        font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:rgba(223,242,244,.3)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="score" id="score" hidden>0<small>cleared</small></div>
+    <div class="level" id="level" hidden></div>
+    <div class="best" id="best" hidden></div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <div class="card" id="start">
+    <h1>Deep<span>·</span>Drift</h1>
+    <div class="rule"></div>
+    <p>You are a lantern fish. Rise through the reef without touching it.</p>
+    <button id="startBtn">Start the dive</button>
+    <div class="hint">space · click · tap to rise</div>
+  </div>
+
+  <div class="card" id="over" hidden>
+    <h2 id="overTitle">You struck the reef.</h2>
+    <div class="rule"></div>
+    <p id="overStats">Cleared 0.</p>
+    <button id="againBtn">Dive again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const W = 480, H = 720;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl  = document.getElementById('best');
+  const levelEl = document.getElementById('level');
+  const bannerEl = document.getElementById('banner');
+  const startCard = document.getElementById('start');
+  const overCard  = document.getElementById('over');
+  const overTitle = document.getElementById('overTitle');
+  const overStats = document.getElementById('overStats');
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let scale = 1;
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width  = Math.round(r.width  * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    scale = canvas.width / W;
+  }
+  addEventListener('resize', resize);
+
+  // ---- audio ------------------------------------------------------------
+  let ac = null;
+  function blip(freq, dur, vol){
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur);
+  }
+
+  // ---- state ------------------------------------------------------------
+  const GRAV = 1500, FLAP = -430, FISH_X = 140, R = 14;
+  const SPACING = 268, FLOOR = 96;
+  const BASE_SPEED = 172, PIPES_PER_LEVEL = 5, SPEED_STEP = 0.3, MAX_MUL = 2.5;
+
+  let state = 'ready', y, vy, tilt, cols, score, best = 0, dist, shake, level;
+  let snow = [], kelp = [];
+
+  function seed(){
+    snow = [];
+    const n = reduced ? 22 : 70;
+    for (let i = 0; i < n; i++)
+      snow.push({x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.6+.4, s: Math.random()*14+5});
+    kelp = [];
+    for (let i = 0; i < 9; i++)
+      kelp.push({x: Math.random()*W, h: Math.random()*220+140, w: Math.random()*30+18, ph: Math.random()*6});
+  }
+
+  function reset(){
+    y = H*0.42; vy = 0; tilt = 0; score = 0; dist = 0; shake = 0; level = 1;
+    cols = [];
+    for (let i = 0; i < 4; i++) cols.push(makeCol(W + 200 + i*SPACING));
+  }
+
+  function levelFor(s){ return Math.floor(s / PIPES_PER_LEVEL) + 1; }
+  function speedMul(){ return Math.min(MAX_MUL, 1 + SPEED_STEP * (level - 1)); }
+  function speed(){ return BASE_SPEED * speedMul(); }
+  function gapSize(){ return Math.max(150, 202 - (level - 1) * 7); }
+
+  function makeCol(x){
+    const g = gapSize();
+    const pad = 88;
+    const top = pad + Math.random() * (H - FLOOR - g - pad*2);
+    return {x, w: 66, top, gap: g, scored: false};
+  }
+
+  // ---- input ------------------------------------------------------------
+  function flap(){
+    if (state === 'ready') return;
+    if (state !== 'playing') return;
+    vy = FLAP;
+    blip(520, .09, .05);
+  }
+  function begin(){
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+    reset();
+    state = 'playing';
+    startCard.hidden = true; overCard.hidden = true;
+    scoreEl.hidden = false; bestEl.hidden = false; levelEl.hidden = false;
+    paintScore();
+    vy = FLAP * .7;
+  }
+  function die(){
+    if (state !== 'playing') return;
+    state = 'over';
+    bannerEl.classList.remove('show');
+    shake = reduced ? 0 : 10;
+    blip(150, .35, .07);
+    best = Math.max(best, score);
+    overTitle.textContent = score === 0 ? 'Straight into the reef.' : 'You struck the reef.';
+    overStats.textContent = (score >= best && score > 0
+      ? 'Cleared ' + score + '. New best.'
+      : 'Cleared ' + score + '. Best is ' + best + '.') + ' Reached level ' + level + '.';
+    scoreEl.hidden = true; levelEl.hidden = true;
+    overCard.hidden = false;
+  }
+  function paintScore(){
+    scoreEl.firstChild.nodeValue = score;
+    bestEl.textContent = best ? 'best ' + best : '';
+    levelEl.textContent = 'level ' + level + (speedMul() >= MAX_MUL ? ' · max speed' : '');
+  }
+  function announce(text){
+    bannerEl.textContent = text;
+    bannerEl.classList.remove('show');
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add('show');
+    setTimeout(() => bannerEl.classList.remove('show'), 950);
+  }
+
+  document.getElementById('startBtn').addEventListener('click', e => { e.stopPropagation(); begin(); });
+  document.getElementById('againBtn').addEventListener('click', e => { e.stopPropagation(); begin(); });
+  document.getElementById('stage').addEventListener('pointerdown', e => { e.preventDefault(); flap(); });
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp'){
+      e.preventDefault();
+      if (state === 'playing') flap();
+      else if (document.activeElement.tagName !== 'BUTTON') begin();
+    }
+  });
+
+  // ---- update -----------------------------------------------------------
+  function update(dt){
+    dist += (state === 'playing' ? speed() : 26) * dt;
+
+    for (const p of snow){
+      p.x -= (p.s + (state === 'playing' ? speed()*.12 : 4)) * dt;
+      if (p.x < -4){ p.x = W + 4; p.y = Math.random()*H; }
+    }
+    for (const k of kelp){
+      k.x -= (state === 'playing' ? speed()*.22 : 6) * dt;
+      if (k.x < -k.w) { k.x = W + k.w; k.h = Math.random()*220+140; }
+    }
+    if (shake > 0) shake = Math.max(0, shake - dt*36);
+
+    if (state !== 'playing') return;
+
+    vy += GRAV * dt;
+    y  += vy * dt;
+    tilt += ((Math.max(-.5, Math.min(1.1, vy/620))) - tilt) * Math.min(1, dt*9);
+
+    if (y < R){ y = R; vy = 0; }
+    if (y > H - FLOOR - R){ y = H - FLOOR - R; return die(); }
+
+    const v = speed() * dt;
+    for (const c of cols){
+      c.x -= v;
+      if (!c.scored && c.x + c.w < FISH_X){
+        c.scored = true; score++;
+        const next = levelFor(score);
+        if (next !== level){
+          const wasMax = speedMul() >= MAX_MUL;
+          level = next;
+          if (!wasMax){
+            announce('Level ' + level + ' · faster');
+            blip(880, .16, .06);
+          } else {
+            announce('Level ' + level);
+          }
+        }
+        paintScore();
+        scoreEl.style.transform = 'scale(1.14)';
+        setTimeout(() => scoreEl.style.transform = '', 90);
+        blip(760, .1, .05);
+      }
+      // collision
+      if (FISH_X + R > c.x && FISH_X - R < c.x + c.w){
+        if (y - R < c.top || y + R > c.top + c.gap) return die();
+      }
+    }
+    if (cols[0].x + cols[0].w < -20){
+      cols.shift();
+      cols.push(makeCol(cols[cols.length-1].x + SPACING));
+    }
+  }
+
+  // ---- draw -------------------------------------------------------------
+  function roundRect(x, w, yTop, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x, yTop);
+    ctx.lineTo(x + w, yTop);
+    ctx.lineTo(x + w, yTop + h - r);
+    ctx.quadraticCurveTo(x + w, yTop + h, x + w - r, yTop + h);
+    ctx.lineTo(x + r, yTop + h);
+    ctx.quadraticCurveTo(x, yTop + h, x, yTop + h - r);
+    ctx.closePath();
+  }
+
+  function drawColumn(c){
+    const g = ctx.createLinearGradient(c.x, 0, c.x + c.w, 0);
+    g.addColorStop(0, '#0b2634');
+    g.addColorStop(.45, '#16455a');
+    g.addColorStop(1, '#081d29');
+    ctx.fillStyle = g;
+
+    // upper column (hangs from ceiling)
+    ctx.save();
+    ctx.translate(0, c.top); ctx.scale(1, -1);
+    roundRect(c.x, c.w, 0, c.top, 16);
+    ctx.fill();
+    ctx.restore();
+
+    // lower column
+    const by = c.top + c.gap;
+    ctx.save();
+    ctx.translate(0, by + (H - FLOOR - by)); ctx.scale(1, -1);
+    roundRect(c.x, c.w, 0, H - FLOOR - by, 16);
+    ctx.fill();
+    ctx.restore();
+
+    // lip highlights
+    ctx.fillStyle = 'rgba(120,214,224,.22)';
+    ctx.fillRect(c.x, c.top - 3, c.w, 3);
+    ctx.fillRect(c.x, by, c.w, 3);
+  }
+
+  function drawFish(){
+    ctx.save();
+    ctx.translate(FISH_X, y);
+    ctx.rotate(tilt * .6);
+
+    // antenna + lantern bulb
+    ctx.strokeStyle = 'rgba(223,242,244,.6)'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(4, -8);
+    ctx.quadraticCurveTo(20, -26, 26, -16);
+    ctx.stroke();
+    const bg = ctx.createRadialGradient(26, -16, 0, 26, -16, 16);
+    bg.addColorStop(0, 'rgba(255,201,92,1)');
+    bg.addColorStop(1, 'rgba(255,201,92,0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(26, -16, 16, 0, 7); ctx.fill();
+
+    // tail
+    ctx.fillStyle = '#1e6b7d';
+    ctx.beginPath();
+    ctx.moveTo(-10, 0); ctx.lineTo(-24, -9); ctx.lineTo(-24, 9);
+    ctx.closePath(); ctx.fill();
+
+    // body
+    const bodyG = ctx.createLinearGradient(0, -R, 0, R);
+    bodyG.addColorStop(0, '#39b0c0');
+    bodyG.addColorStop(1, '#125a6c');
+    ctx.fillStyle = bodyG;
+    ctx.beginPath(); ctx.ellipse(0, 0, R + 4, R - 1, 0, 0, 7); ctx.fill();
+
+    // eye
+    ctx.fillStyle = '#04121c';
+    ctx.beginPath(); ctx.arc(7, -3, 3.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#dff2f4';
+    ctx.beginPath(); ctx.arc(8, -4, 1.1, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    if (shake > 0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
+
+    // water
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#0e3b52');
+    sky.addColorStop(.55, '#07202f');
+    sky.addColorStop(1, '#030d15');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // far kelp silhouettes
+    ctx.fillStyle = 'rgba(3,20,30,.75)';
+    for (const k of kelp){
+      const sway = Math.sin(dist*0.006 + k.ph) * 10;
+      ctx.beginPath();
+      ctx.moveTo(k.x, H - FLOOR);
+      ctx.quadraticCurveTo(k.x + sway, H - FLOOR - k.h*.6, k.x + sway*1.6, H - FLOOR - k.h);
+      ctx.lineTo(k.x + sway*1.6 + k.w*.4, H - FLOOR - k.h);
+      ctx.quadraticCurveTo(k.x + sway + k.w, H - FLOOR - k.h*.6, k.x + k.w, H - FLOOR);
+      ctx.closePath(); ctx.fill();
+    }
+
+    for (const c of cols) drawColumn(c);
+
+    // lantern light pool — the fish reveals the reef around it
+    if (state !== 'ready'){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const lg = ctx.createRadialGradient(FISH_X + 20, y - 10, 6, FISH_X + 20, y - 10, 210);
+      lg.addColorStop(0, 'rgba(255,201,92,.30)');
+      lg.addColorStop(.4, 'rgba(120,214,224,.10)');
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // marine snow
+    ctx.fillStyle = 'rgba(223,242,244,.34)';
+    for (const p of snow){ ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+
+    // seabed
+    const fg = ctx.createLinearGradient(0, H - FLOOR, 0, H);
+    fg.addColorStop(0, '#0d3546');
+    fg.addColorStop(1, '#04141d');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, H - FLOOR, W, FLOOR);
+    ctx.fillStyle = 'rgba(120,214,224,.2)';
+    ctx.fillRect(0, H - FLOOR, W, 1.5);
+
+    if (state !== 'ready') drawFish();
+  }
+
+  // ---- loop -------------------------------------------------------------
+  let last = performance.now();
+  function frame(t){
+    const dt = Math.min((t - last) / 1000, 1/30);
+    last = t;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  resize(); seed(); reset();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Only needed if you pick Coolify's "Docker Compose" build pack.
+# With the "Dockerfile" build pack you can ignore this file entirely.
+services:
+  deep-drift:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Coolify generates the domain and wires up Traefik from this magic var.
+      # Format: SERVICE_FQDN_<SERVICENAME>_<PORT>
+      - SERVICE_FQDN_DEEPDRIFT_8080
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
