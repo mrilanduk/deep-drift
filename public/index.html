@@ -125,6 +125,30 @@
   .lb-entry .sc{color:var(--lantern); font-variant-numeric:tabular-nums}
   .lb-entry.me{background:rgba(255,201,92,.13)}
   .lb-msg{font-size:12px; color:var(--dim)}
+
+  /* leader celebration */
+  .fx{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
+  .mega{
+    position:absolute; top:15%; left:0; right:0; text-align:center;
+    pointer-events:none; z-index:6; opacity:0; padding:0 20px;
+  }
+  .mega span{
+    display:inline-block;
+    font-size:clamp(17px,3.3vh,25px); font-weight:600;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--lantern);
+    text-shadow:0 0 30px rgba(255,201,92,.7), 0 2px 12px rgba(0,0,0,.6);
+  }
+  .mega.show{animation:mega 2.6s ease-out}
+  @keyframes mega{
+    0%{opacity:0; transform:scale(.7)}
+    12%{opacity:1; transform:scale(1.06)}
+    22%{transform:scale(1)}
+    80%{opacity:1}
+    100%{opacity:0; transform:scale(1.03)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .mega.show{animation:none; opacity:1}
+  }
 </style>
 </head>
 <body>
@@ -158,6 +182,9 @@
     <div class="lb" id="board"></div>
     <button id="againBtn">Dive again</button>
   </div>
+
+  <canvas class="fx" id="fx"></canvas>
+  <div class="mega" id="mega"><span id="megaText"></span></div>
 </div>
 
 <script>
@@ -178,6 +205,10 @@
   const submitBtn = document.getElementById('submitBtn');
   const boardTitle = document.getElementById('boardTitle');
   const boardEl   = document.getElementById('board');
+  const fx        = document.getElementById('fx');
+  const fxc       = fx.getContext('2d');
+  const mega      = document.getElementById('mega');
+  const megaText  = document.getElementById('megaText');
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -305,7 +336,7 @@
   });
 
   // ---- leaderboard ------------------------------------------------------
-  let myId = null, submitting = false;
+  let myId = null, submitting = false, boardScores = [];
 
   function esc(s){
     return String(s).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
@@ -333,7 +364,8 @@
       const r = await fetch('/api/scores?limit=10');
       if (!r.ok) throw new Error(r.status);
       const d = await r.json();
-      renderBoard(d.scores);
+      boardScores = d.scores || [];
+      renderBoard(boardScores);
     } catch (e) {
       boardEl.innerHTML = '<div class="lb-msg">Leaderboard offline.</div>';
     }
@@ -356,6 +388,9 @@
         const d = await r.json();
         myId = d.id;
         submitRow.hidden = true;
+        // boardScores still holds the pre-submit board, so a rank of 1 means
+        // this run took the lead (or set the very first record).
+        if (d.rank === 1) celebrate(boardScores.length ? 'lead' : 'first');
         await loadBoard();
       } else {
         submitBtn.disabled = false; submitBtn.textContent = 'Retry';
@@ -372,6 +407,67 @@
     e.stopPropagation();                    // keep space/enter out of the game loop
     if (e.key === 'Enter'){ e.preventDefault(); submitScore(); }
   });
+
+  // ---- celebration (taking #1) ------------------------------------------
+  let fxParts = [], fxElapsed = 0, fxUntil = 0, fxLast = 0, fxRunning = false;
+
+  function fanfare(){
+    if (!ac) return;
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, .22, .06), i * 110));
+    setTimeout(() => blip(1319, .5, .05), 480);
+  }
+
+  function celebrate(kind){
+    megaText.textContent = kind === 'first' ? 'First to dive the deep' : 'New leader of the deep';
+    mega.classList.remove('show'); void mega.offsetWidth; mega.classList.add('show');
+    setTimeout(() => mega.classList.remove('show'), 2600);
+    fanfare();
+    if (reduced) return;
+
+    const r = fx.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    fx.width  = Math.round(r.width  * dpr);
+    fx.height = Math.round(r.height * dpr);
+
+    const cols = ['#ffc95c', '#78d6e0', '#dff2f4', '#39b0c0'];
+    fxParts = [];
+    for (let i = 0; i < 140; i++){
+      fxParts.push({
+        x: Math.random() * fx.width,
+        y: fx.height * (1 + Math.random() * 0.25),   // start just below the frame
+        vx: (Math.random() - .5) * 60 * dpr,
+        vy: -(Math.random() * 130 + 90) * dpr,       // rise like glowing plankton
+        r: (Math.random() * 3 + 1.5) * dpr,
+        c: cols[i % cols.length],
+        born: 0, life: Math.random() * 1.4 + 1.7, ph: Math.random() * 6
+      });
+    }
+    fxElapsed = 0; fxUntil = 2600; fxLast = performance.now();
+    if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxFrame); }
+  }
+
+  function fxFrame(t){
+    const dt = Math.min((t - fxLast) / 1000, 1 / 30); fxLast = t;
+    fxElapsed += dt * 1000;
+    fxc.clearRect(0, 0, fx.width, fx.height);
+    fxc.globalCompositeOperation = 'lighter';
+    for (const p of fxParts){
+      p.born += dt;
+      p.vy += 34 * dt;                               // gentle drag so they arc over
+      p.x += p.vx * dt + Math.sin(p.born * 4 + p.ph);
+      p.y += p.vy * dt;
+      const a = 1 - p.born / p.life;
+      if (a <= 0) continue;
+      fxc.fillStyle = p.c;
+      fxc.globalAlpha = a;
+      fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill();
+      fxc.globalAlpha = a * .35;                     // bioluminescent halo
+      fxc.beginPath(); fxc.arc(p.x, p.y, p.r * 2.6, 0, 7); fxc.fill();
+    }
+    fxc.globalAlpha = 1; fxc.globalCompositeOperation = 'source-over';
+    if (fxElapsed < fxUntil) requestAnimationFrame(fxFrame);
+    else { fxc.clearRect(0, 0, fx.width, fx.height); fxRunning = false; }
+  }
 
   // ---- update -----------------------------------------------------------
   function update(dt){
