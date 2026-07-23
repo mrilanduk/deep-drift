@@ -114,6 +114,22 @@
   .hint{position:absolute; bottom:18px; left:0; right:0; text-align:center;
         font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:rgba(12,51,80,.45)}
 
+  /* poop / bombing-run button (shown only while playing) */
+  .poop{
+    position:absolute; right:16px; bottom:16px; z-index:4;
+    width:62px; height:62px; margin:0; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:29px; line-height:1; letter-spacing:0;
+    border-radius:50%; border:1px solid rgba(12,51,80,.15);
+    background:rgba(255,255,255,.72);
+    box-shadow:0 4px 14px rgba(20,60,90,.25);
+    cursor:pointer; touch-action:manipulation;
+    transition:transform .08s ease, background .15s;
+  }
+  .poop[hidden]{display:none}
+  .poop:hover{background:rgba(255,255,255,.92)}
+  .poop:active{transform:scale(.9)}
+
   /* leaderboard */
   .submit{display:flex; gap:8px; width:100%; max-width:320px; pointer-events:auto}
   .submit input{
@@ -166,18 +182,20 @@
 <div id="stage">
   <canvas id="game"></canvas>
   <div class="hud">
-    <div class="score" id="score" hidden>0<small>cleared</small></div>
+    <div class="score" id="score" hidden>0<small>points</small></div>
     <div class="level" id="level" hidden></div>
     <div class="best" id="best" hidden></div>
     <div class="banner" id="banner"></div>
   </div>
 
+  <button class="poop" id="poopBtn" hidden aria-label="Drop a splat">💩</button>
+
   <div class="card" id="start">
     <h1>Crappy<span>·</span>Bird</h1>
     <div class="rule"></div>
-    <p>You are a seagull. Glide through the gaps without clipping a post.</p>
+    <p>You are a seagull. Glide through the gaps — and splat the sunbathers below for bonus points.</p>
     <button id="startBtn">Take flight</button>
-    <div class="hint">space · click · tap to flap</div>
+    <div class="hint">tap to flap · 💩 to bomb the beach</div>
   </div>
 
   <div class="card" id="over" hidden>
@@ -220,6 +238,7 @@
   const fxc       = fx.getContext('2d');
   const mega      = document.getElementById('mega');
   const megaText  = document.getElementById('megaText');
+  const poopBtn   = document.getElementById('poopBtn');
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -271,6 +290,8 @@
 
   let state = 'ready', y, vy, tilt, cols, score, best = 0, dist, shake, level, wingT = 0;
   let sparks = [], clouds = [], bathers = [];
+  let poops = [], pops = [], bonus = 0, splats = 0, lastPoop = 0;
+  const POO_BONUS = 3;
 
   const TOWELS = ['#e8556d', '#3d8bd4', '#f5a623', '#5cc98f', '#d46cae'];
   const SKINS  = ['#eab890', '#c98a5f', '#f0cba3', '#9c6a45'];
@@ -302,7 +323,9 @@
   }
 
   function reset(){
-    y = H*0.42; vy = 0; tilt = 0; score = 0; dist = 0; shake = 0; level = 1;
+    y = H*0.42; vy = 0; tilt = 0; score = 0; bonus = 0; splats = 0; dist = 0; shake = 0; level = 1;
+    poops = [];
+    for (const b of bathers) b.splatted = false;
     cols = [];
     for (let i = 0; i < 4; i++) cols.push(makeCol(W + 200 + i*SPACING));
   }
@@ -326,12 +349,22 @@
     vy = FLAP;
     blip(520, .09, .05);
   }
+  function poop(){
+    if (state !== 'playing') return;
+    const now = performance.now();
+    if (now - lastPoop < 260) return;          // small cooldown to stop spam
+    lastPoop = now;
+    poops.push({ x: GULL_X - 2, y: y + 10, vy: 150 });
+    blip(300, .1, .045);                        // little "plop" cue
+  }
+  function addPop(x, y, txt){ pops.push({ x, y, t: 0, txt }); }
   function begin(){
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
     reset();
     state = 'playing';
     startCard.hidden = true; overCard.hidden = true;
     scoreEl.hidden = false; bestEl.hidden = false; levelEl.hidden = false;
+    poopBtn.hidden = false;
     paintScore();
     vy = FLAP * .7;
   }
@@ -341,12 +374,16 @@
     bannerEl.classList.remove('show');
     shake = reduced ? 0 : 10;
     blip(150, .35, .07);
-    best = Math.max(best, score);
+    const tot = score + bonus;
+    best = Math.max(best, tot);
     overTitle.textContent = score === 0 ? 'Straight into a post.' : 'You clipped a post.';
-    overStats.textContent = (score >= best && score > 0
-      ? 'Cleared ' + score + '. New best.'
-      : 'Cleared ' + score + '. Best is ' + best + '.') + ' Reached level ' + level + '.';
-    scoreEl.hidden = true; levelEl.hidden = true;
+    const splatTxt = splats > 0 ? ' · ' + splats + (splats === 1 ? ' splat' : ' splats') : '';
+    overStats.textContent = (tot >= best && tot > 0
+      ? 'Scored ' + tot + '. New best.'
+      : 'Scored ' + tot + '. Best ' + best + '.')
+      + ' Cleared ' + score + splatTxt + ' · level ' + level + '.';
+    poops = [];
+    scoreEl.hidden = true; levelEl.hidden = true; poopBtn.hidden = true;
     overCard.hidden = false;
 
     // leaderboard: let a scoring run submit; always show the board
@@ -359,7 +396,7 @@
     loadBoard();
   }
   function paintScore(){
-    scoreEl.firstChild.nodeValue = score;
+    scoreEl.firstChild.nodeValue = score + bonus;
     bestEl.textContent = best ? 'best ' + best : '';
     levelEl.textContent = 'level ' + level + (speedMul() >= MAX_MUL ? ' · max speed' : '');
   }
@@ -374,13 +411,17 @@
   document.getElementById('startBtn').addEventListener('click', e => { e.stopPropagation(); begin(); });
   document.getElementById('againBtn').addEventListener('click', e => { e.stopPropagation(); begin(); });
   document.getElementById('stage').addEventListener('pointerdown', e => { e.preventDefault(); flap(); });
+  poopBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); poop(); });
   addEventListener('keydown', e => {
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT') return;            // typing a name, don't hijack keys
     if (e.code === 'Space' || e.code === 'ArrowUp'){
-      const tag = document.activeElement.tagName;
-      if (tag === 'INPUT') return;          // typing a name, don't hijack space
       e.preventDefault();
       if (state === 'playing') flap();
       else if (tag !== 'BUTTON') begin();
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyP'){
+      e.preventDefault();
+      poop();
     }
   });
 
@@ -438,22 +479,23 @@
     if (!name){ nameInput.focus(); return; }
     submitting = true;
     submitBtn.disabled = true; submitBtn.textContent = '…';
+    const finalScore = score + bonus;             // posts cleared + splat bonuses
     try {
       localStorage.setItem('dd_name', name);
       const r = await fetch('/api/scores', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, score, level, device: deviceId() })
+        body: JSON.stringify({ name, score: finalScore, level, device: deviceId() })
       });
       if (r.ok){
         const d = await r.json();
         // boardScores still holds the pre-submit board. d.score is the device's
-        // stored best: score >= d.score means THIS run set it (a genuine record),
-        // not a worse resubmit that the server ignored.
+        // stored best: finalScore >= d.score means THIS run set it (a genuine
+        // record), not a worse resubmit that the server ignored.
         const wasLeader = boardScores[0] && boardScores[0].id === d.id;
         myId = d.id;
         submitRow.hidden = true;
-        if (d.rank === 1 && score >= d.score){
+        if (d.rank === 1 && finalScore >= d.score){
           celebrate(!boardScores.length ? 'first' : wasLeader ? 'record' : 'lead');
         }
         await loadBoard();
@@ -556,7 +598,13 @@
         b.x = W + 40 + Math.random()*150;
         b.flip = Math.random() < 0.5 ? 1 : -1;
         b.sit  = Math.random() < 0.35;
+        b.splatted = false;                                  // fresh bather, clean towel
       }
+    }
+    for (let i = pops.length - 1; i >= 0; i--){              // floating "+3" popups
+      const q = pops[i];
+      q.t += dt; q.y -= 26 * dt;
+      if (q.t > 0.9) pops.splice(i, 1);
     }
     if (shake > 0) shake = Math.max(0, shake - dt*36);
 
@@ -598,6 +646,28 @@
     if (cols[0].x + cols[0].w < -20){
       cols.shift();
       cols.push(makeCol(cols[cols.length-1].x + SPACING));
+    }
+
+    // poop projectiles: fall, then splat a sunbather (or the sand) at beach level
+    for (let i = poops.length - 1; i >= 0; i--){
+      const p = poops[i];
+      p.vy += GRAV * 0.4 * dt;
+      p.y  += p.vy * dt;
+      p.x  -= speed() * dt;                    // track the scrolling beach
+      if (p.y >= H - FLOOR + 30){              // reached beach level
+        for (const b of bathers){
+          if (!b.splatted && Math.abs(p.x - b.x) < 20){
+            b.splatted = true; splats++; bonus += POO_BONUS;
+            addPop(b.x, H - FLOOR + 18, '+' + POO_BONUS);
+            blip(240, .16, .06); setTimeout(() => blip(170, .12, .05), 60);
+            paintScore();
+            scoreEl.style.transform = 'scale(1.14)';
+            setTimeout(() => scoreEl.style.transform = '', 90);
+            break;
+          }
+        }
+        poops.splice(i, 1);                    // despawn on landing, hit or miss
+      }
     }
   }
 
@@ -743,6 +813,14 @@
       ctx.fillStyle = b.suit;
       ctx.fillRect(-8, -6, 6, 5.5);                                      // swimsuit
     }
+    if (b.splatted){                                                     // a direct hit
+      ctx.fillStyle = 'rgba(196,222,150,.95)';
+      ctx.beginPath(); ctx.arc(2, -6, 4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(-3, -3, 2.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, -2, 2, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.beginPath(); ctx.arc(2, -7, 1.4, 0, 7); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -806,6 +884,24 @@
     for (const b of bathers) drawBather(b);
 
     if (state !== 'ready') drawGull();
+
+    // falling poops
+    ctx.fillStyle = '#eef0e2';
+    for (const p of poops){
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 3.2, 4, 0, 0, 7); ctx.fill();
+    }
+    // floating bonus popups
+    if (pops.length){
+      ctx.save();
+      ctx.font = '700 20px "Avenir Next","Segoe UI",sans-serif';
+      ctx.textAlign = 'center';
+      for (const q of pops){
+        ctx.globalAlpha = Math.max(0, 1 - q.t / 0.9);
+        ctx.fillStyle = '#ff8a2b';
+        ctx.fillText(q.txt, q.x, q.y);
+      }
+      ctx.restore();
+    }
   }
 
   // ---- loop -------------------------------------------------------------

@@ -68,4 +68,7 @@ volume and the `SERVICE_FQDN_DEEPDRIFT_3000` domain variable for you.
 
 ## Controls
 
-`Space` / click / tap to rise. On game over, enter a name to post your score.
+`Space` / click / tap to flap. Press the **💩 button** (or `P` / `↓`) to drop a
+splat — land it on a sunbather on the beach for **+3 bonus points**. Your total
+(posts cleared + splats) is what goes on the leaderboard. On game over, enter a
+name to post your score.
