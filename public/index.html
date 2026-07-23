@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Crappybird</title>
 <style>
   :root{
@@ -24,15 +24,20 @@
     font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;
     display:flex; align-items:center; justify-content:center;
     padding:16px; overflow:hidden;
+    overscroll-behavior:none;
     -webkit-tap-highlight-color:transparent;
   }
   #stage{
+    /* JS (sizeStage) sets exact px to guarantee a 2:3 area on every device.
+       These CSS rules are the fallback if that JS never runs. */
     position:relative;
-    aspect-ratio:2/3;
-    height:min(94vh,900px);
+    aspect-ratio:2 / 3;
+    width:min(96vw, 64vh, 600px);
+    width:min(96dvw, 64dvh, 600px);
     max-width:100%;
     border-radius:14px;
     overflow:hidden;
+    touch-action:none;              /* no scroll/zoom gestures while flapping */
     box-shadow:0 0 0 1px rgba(12,51,80,.12), 0 24px 70px rgba(20,60,90,.45);
     cursor:pointer;
   }
@@ -42,7 +47,7 @@
 
   .score{
     position:absolute; top:26px; left:0; right:0; text-align:center;
-    font-size:clamp(40px,9vh,68px); font-weight:300; letter-spacing:-.03em;
+    font-size:min(68px, calc(var(--w, 380) * 0.155px)); font-weight:300; letter-spacing:-.03em;
     color:var(--ink);
     text-shadow:0 1px 0 rgba(255,255,255,.55), 0 0 18px rgba(255,255,255,.5);
     transition:transform .09s ease-out;
@@ -83,12 +88,14 @@
     gap:14px; text-align:center; padding:28px;
     background:linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,250,240,.9));
     pointer-events:auto;
+    overflow-y:auto;               /* short/landscape screens: scroll, never clip */
     transition:opacity .22s ease;
   }
   .card[hidden]{display:none}
   h1{
-    font-size:clamp(30px,5.4vh,46px); font-weight:300;
-    letter-spacing:.42em; text-indent:.42em; text-transform:uppercase; color:var(--ink);
+    font-size:min(44px, calc(var(--w, 380) * 0.082px)); font-weight:300;
+    letter-spacing:.14em; text-indent:.14em; text-transform:uppercase; color:var(--ink);
+    white-space:nowrap; max-width:100%;
   }
   h1 span{color:var(--accent)}
   h2{font-size:22px; font-weight:400; letter-spacing:.02em; color:var(--ink)}
@@ -216,15 +223,34 @@
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const stage = document.getElementById('stage');
+
   let scale = 1;
+  // Size the play area to a strict 2:3 box that fits the current viewport.
+  // The game's drawing maths assume 2:3, so this must hold on every device.
+  function sizeStage(){
+    const de = document.documentElement;
+    const vw = de.clientWidth, vh = de.clientHeight;
+    const pad = 32;                                   // body padding, both sides
+    let w = Math.min(vw - pad, 600, (vh - pad) * (2 / 3));
+    w = Math.max(120, w);                             // never collapse to nothing
+    stage.style.width  = w + 'px';
+    stage.style.height = (w * 1.5) + 'px';
+    // Expose stage width so overlay text scales with the play area, not the
+    // (possibly much larger, letterboxed) viewport.
+    stage.style.setProperty('--w', String(Math.round(w)));
+  }
   function resize(){
+    sizeStage();
     const r = canvas.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 2);   // crisp on retina, capped for perf
     canvas.width  = Math.round(r.width  * dpr);
     canvas.height = Math.round(r.height * dpr);
     scale = canvas.width / W;
   }
   addEventListener('resize', resize);
+  addEventListener('orientationchange', resize);
+  if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 
   // ---- audio ------------------------------------------------------------
   let ac = null;
