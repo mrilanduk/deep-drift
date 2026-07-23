@@ -9,11 +9,11 @@ services:
     environment:
       # Coolify generates the domain and wires up Traefik from this magic var.
       # Format: SERVICE_FQDN_<SERVICENAME>_<PORT>
-      - SERVICE_FQDN_DEEPDRIFT_8080
+      - SERVICE_FQDN_DEEPDRIFT_3000
     expose:
-      - "8080"
+      - "3000"
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/healthz"]
       interval: 30s
       timeout: 3s
       retries: 3
