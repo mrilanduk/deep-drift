@@ -333,7 +333,7 @@
   function levelFor(s){ return Math.floor(s / PIPES_PER_LEVEL) + 1; }
   function speedMul(){ return Math.min(MAX_MUL, 1 + SPEED_STEP * (level - 1)); }
   function speed(){ return BASE_SPEED * speedMul(); }
-  function gapSize(){ return Math.max(150, 202 - (level - 1) * 7); }
+  function gapSize(){ return Math.max(190, 240 - (level - 1) * 6); }
 
   function makeCol(x){
     const g = gapSize();
