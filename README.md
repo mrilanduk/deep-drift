@@ -1,9 +1,13 @@
-# Deep Drift
+# Crappybird
 
-An HTML5 canvas game with a worldwide leaderboard. You're a lantern fish rising
-through a dark reef — flap to stay in the gaps, and the reef speeds up every
+An HTML5 canvas game with a worldwide leaderboard. You're a seagull gliding over
+a beach — flap to fly through the gaps between the posts, and it speeds up every
 level. The game itself is a single file ([`public/index.html`](public/index.html));
 a small Express server serves it and stores high scores in SQLite.
+
+> The repository, Docker service and Coolify config keep the internal name
+> `deep-drift` (renaming them would break the deployment); only the game's
+> on-screen title is **Crappybird**.
 
 ## Run locally
 

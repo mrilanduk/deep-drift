@@ -112,5 +112,5 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Deep Drift listening on :${PORT}  (db: ${DB_PATH})`);
+  console.log(`Crappybird listening on :${PORT}  (db: ${DB_PATH})`);
 });

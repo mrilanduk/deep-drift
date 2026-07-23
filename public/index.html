@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Deep Drift</title>
+<title>Crappybird</title>
 <style>
   :root{
-    --abyss:#04121c;
-    --deep:#0a2a3c;
-    --reef:#16455a;
-    --lantern:#ffc95c;
-    --foam:#dff2f4;
-    --dim:rgba(223,242,244,.55);
+    --sky:#5bb8f2;
+    --sky-hi:#bfe6ff;
+    --sea:#2f97c2;
+    --sand:#f0d69a;
+    --sun:#ffd24a;
+    --ink:#0c3350;
+    --foam:#ffffff;
+    --dim:rgba(12,51,80,.6);
+    --accent:#ff8a2b;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
   body{
-    background:
-      radial-gradient(120% 80% at 50% 0%, #0d3247 0%, var(--abyss) 60%, #01080e 100%);
-    color:var(--foam);
+    background:linear-gradient(180deg, #6cc2f5 0%, #a9deff 55%, #f3dca6 100%);
+    color:var(--ink);
     font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;
     display:flex; align-items:center; justify-content:center;
     padding:16px; overflow:hidden;
@@ -31,7 +33,7 @@
     max-width:100%;
     border-radius:14px;
     overflow:hidden;
-    box-shadow:0 0 0 1px rgba(223,242,244,.09), 0 30px 90px rgba(0,0,0,.7);
+    box-shadow:0 0 0 1px rgba(12,51,80,.12), 0 24px 70px rgba(20,60,90,.45);
     cursor:pointer;
   }
   canvas{display:block; width:100%; height:100%}
@@ -40,8 +42,9 @@
 
   .score{
     position:absolute; top:26px; left:0; right:0; text-align:center;
-    font-size:clamp(40px,9vh,68px); font-weight:200; letter-spacing:-.03em;
-    text-shadow:0 0 26px rgba(255,201,92,.45);
+    font-size:clamp(40px,9vh,68px); font-weight:300; letter-spacing:-.03em;
+    color:var(--ink);
+    text-shadow:0 1px 0 rgba(255,255,255,.55), 0 0 18px rgba(255,255,255,.5);
     transition:transform .09s ease-out;
   }
   .score small{
@@ -55,12 +58,13 @@
   }
   .level{
     position:absolute; top:22px; left:20px;
-    font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--lantern);
+    font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent);
   }
   .banner{
     position:absolute; top:44%; left:0; right:0; text-align:center;
-    font-size:13px; font-weight:600; letter-spacing:.34em; text-transform:uppercase;
-    color:var(--lantern); opacity:0;
+    font-size:13px; font-weight:700; letter-spacing:.34em; text-transform:uppercase;
+    color:var(--accent); opacity:0;
+    text-shadow:0 1px 0 rgba(255,255,255,.6);
   }
   .banner.show{animation:surge .95s ease-out}
   @keyframes surge{
@@ -77,42 +81,42 @@
     position:absolute; inset:0;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; text-align:center; padding:28px;
-    background:linear-gradient(180deg, rgba(4,18,28,.15), rgba(4,18,28,.82));
+    background:linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,250,240,.9));
     pointer-events:auto;
     transition:opacity .22s ease;
   }
   .card[hidden]{display:none}
   h1{
-    font-size:clamp(30px,5.4vh,46px); font-weight:200;
-    letter-spacing:.42em; text-indent:.42em; text-transform:uppercase;
+    font-size:clamp(30px,5.4vh,46px); font-weight:300;
+    letter-spacing:.42em; text-indent:.42em; text-transform:uppercase; color:var(--ink);
   }
-  h1 span{color:var(--lantern)}
-  h2{font-size:22px; font-weight:300; letter-spacing:.02em}
+  h1 span{color:var(--accent)}
+  h2{font-size:22px; font-weight:400; letter-spacing:.02em; color:var(--ink)}
   p{font-size:13px; color:var(--dim); line-height:1.7; max-width:26ch}
-  .rule{width:52px; height:1px; background:var(--lantern); opacity:.7}
+  .rule{width:52px; height:1px; background:var(--accent); opacity:.7}
   button{
     margin-top:6px; padding:11px 26px;
-    background:transparent; color:var(--lantern);
-    border:1px solid rgba(255,201,92,.5); border-radius:999px;
-    font:inherit; font-size:12px; font-weight:600;
+    background:transparent; color:var(--accent);
+    border:1px solid rgba(255,138,43,.55); border-radius:999px;
+    font:inherit; font-size:12px; font-weight:700;
     letter-spacing:.22em; text-transform:uppercase; cursor:pointer;
     transition:background .18s, color .18s;
   }
-  button:hover{background:rgba(255,201,92,.14)}
-  button:focus-visible{outline:2px solid var(--lantern); outline-offset:3px}
+  button:hover{background:rgba(255,138,43,.14)}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
   .hint{position:absolute; bottom:18px; left:0; right:0; text-align:center;
-        font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:rgba(223,242,244,.3)}
+        font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:rgba(12,51,80,.45)}
 
   /* leaderboard */
   .submit{display:flex; gap:8px; width:100%; max-width:320px; pointer-events:auto}
   .submit input{
     flex:1; min-width:0;
-    background:rgba(223,242,244,.06); border:1px solid rgba(223,242,244,.18);
+    background:rgba(12,51,80,.05); border:1px solid rgba(12,51,80,.18);
     border-radius:999px; padding:10px 16px;
-    color:var(--foam); font:inherit; font-size:13px;
+    color:var(--ink); font:inherit; font-size:13px;
   }
-  .submit input::placeholder{color:rgba(223,242,244,.35)}
-  .submit input:focus{outline:none; border-color:rgba(255,201,92,.55)}
+  .submit input::placeholder{color:rgba(12,51,80,.4)}
+  .submit input:focus{outline:none; border-color:rgba(255,138,43,.6)}
   .submit button{margin-top:0; padding:10px 18px}
   .lb-title{font-size:10px; letter-spacing:.3em; text-transform:uppercase; color:var(--dim)}
   .lb{width:100%; max-width:320px; pointer-events:auto;
@@ -122,8 +126,8 @@
   .lb-entry .rk{width:24px; text-align:right; color:var(--dim); font-variant-numeric:tabular-nums}
   .lb-entry .nm{flex:1; min-width:0; text-align:left; overflow:hidden;
                 text-overflow:ellipsis; white-space:nowrap}
-  .lb-entry .sc{color:var(--lantern); font-variant-numeric:tabular-nums}
-  .lb-entry.me{background:rgba(255,201,92,.13)}
+  .lb-entry .sc{color:var(--accent); font-variant-numeric:tabular-nums}
+  .lb-entry.me{background:rgba(255,138,43,.15)}
   .lb-msg{font-size:12px; color:var(--dim)}
 
   /* leader celebration */
@@ -134,9 +138,9 @@
   }
   .mega span{
     display:inline-block;
-    font-size:clamp(17px,3.3vh,25px); font-weight:600;
-    letter-spacing:.2em; text-transform:uppercase; color:var(--lantern);
-    text-shadow:0 0 30px rgba(255,201,92,.7), 0 2px 12px rgba(0,0,0,.6);
+    font-size:clamp(17px,3.3vh,25px); font-weight:700;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--accent);
+    text-shadow:0 0 26px rgba(255,210,74,.85), 0 2px 10px rgba(255,255,255,.6);
   }
   .mega.show{animation:mega 2.6s ease-out}
   @keyframes mega{
@@ -162,15 +166,15 @@
   </div>
 
   <div class="card" id="start">
-    <h1>Deep<span>·</span>Drift</h1>
+    <h1>Crappy<span>·</span>Bird</h1>
     <div class="rule"></div>
-    <p>You are a lantern fish. Rise through the reef without touching it.</p>
-    <button id="startBtn">Start the dive</button>
-    <div class="hint">space · click · tap to rise</div>
+    <p>You are a seagull. Glide through the gaps without clipping a post.</p>
+    <button id="startBtn">Take flight</button>
+    <div class="hint">space · click · tap to flap</div>
   </div>
 
   <div class="card" id="over" hidden>
-    <h2 id="overTitle">You struck the reef.</h2>
+    <h2 id="overTitle">You clipped a post.</h2>
     <div class="rule"></div>
     <p id="overStats">Cleared 0.</p>
     <div class="submit" id="submitRow" hidden>
@@ -178,9 +182,9 @@
              autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button id="submitBtn">Submit</button>
     </div>
-    <div class="lb-title" id="boardTitle" hidden>Deepest divers</div>
+    <div class="lb-title" id="boardTitle" hidden>Top gulls</div>
     <div class="lb" id="board"></div>
-    <button id="againBtn">Dive again</button>
+    <button id="againBtn">Fly again</button>
   </div>
 
   <canvas class="fx" id="fx"></canvas>
@@ -235,21 +239,25 @@
   }
 
   // ---- state ------------------------------------------------------------
-  const GRAV = 1500, FLAP = -430, FISH_X = 140, R = 14;
-  const SPACING = 268, FLOOR = 96;
+  const GRAV = 1500, FLAP = -430, GULL_X = 140, R = 14;
+  const SPACING = 268, FLOOR = 96, SEA_TOP = Math.round(H * 0.55);
   const BASE_SPEED = 172, PIPES_PER_LEVEL = 5, SPEED_STEP = 0.3, MAX_MUL = 2.5;
 
-  let state = 'ready', y, vy, tilt, cols, score, best = 0, dist, shake, level;
-  let snow = [], kelp = [];
+  let state = 'ready', y, vy, tilt, cols, score, best = 0, dist, shake, level, wingT = 0;
+  let sparks = [], clouds = [];
 
   function seed(){
-    snow = [];
-    const n = reduced ? 22 : 70;
+    sparks = [];
+    const n = reduced ? 16 : 46;
     for (let i = 0; i < n; i++)
-      snow.push({x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.6+.4, s: Math.random()*14+5});
-    kelp = [];
-    for (let i = 0; i < 9; i++)
-      kelp.push({x: Math.random()*W, h: Math.random()*220+140, w: Math.random()*30+18, ph: Math.random()*6});
+      sparks.push({
+        x: Math.random()*W,
+        y: SEA_TOP + Math.random()*(H - FLOOR - SEA_TOP),
+        r: Math.random()*1.4+.5, s: Math.random()*12+5
+      });
+    clouds = [];
+    for (let i = 0; i < 6; i++)
+      clouds.push({x: Math.random()*W, y: 24 + Math.random()*(SEA_TOP-80), s: Math.random()*16+16, ph: Math.random()*6});
   }
 
   function reset(){
@@ -293,7 +301,7 @@
     shake = reduced ? 0 : 10;
     blip(150, .35, .07);
     best = Math.max(best, score);
-    overTitle.textContent = score === 0 ? 'Straight into the reef.' : 'You struck the reef.';
+    overTitle.textContent = score === 0 ? 'Straight into a post.' : 'You clipped a post.';
     overStats.textContent = (score >= best && score > 0
       ? 'Cleared ' + score + '. New best.'
       : 'Cleared ' + score + '. Best is ' + best + '.') + ' Reached level ' + level + '.';
@@ -357,7 +365,7 @@
   function renderBoard(scores){
     boardTitle.hidden = false;
     if (!scores || !scores.length){
-      boardEl.innerHTML = '<div class="lb-msg">No dives logged yet — be the first.</div>';
+      boardEl.innerHTML = '<div class="lb-msg">No flights logged yet — be the first.</div>';
       return;
     }
     boardEl.innerHTML = scores.map((s, i) =>
@@ -371,7 +379,7 @@
 
   async function loadBoard(){
     boardTitle.hidden = false;
-    boardEl.innerHTML = '<div class="lb-msg">Sounding the depths…</div>';
+    boardEl.innerHTML = '<div class="lb-msg">Catching the breeze…</div>';
     try {
       const r = await fetch('/api/scores?limit=10');
       if (!r.ok) throw new Error(r.status);
@@ -435,9 +443,9 @@
 
   function celebrate(kind){
     megaText.textContent =
-      kind === 'first'  ? 'First to dive the deep' :
-      kind === 'record' ? 'New deepest run'        :
-                          'New leader of the deep';
+      kind === 'first'  ? 'First flight logged'      :
+      kind === 'record' ? 'New best flight'          :
+                          'Top gull of the beach';
     mega.classList.remove('show'); void mega.offsetWidth; mega.classList.add('show');
     setTimeout(() => mega.classList.remove('show'), 2600);
     fanfare();
@@ -448,14 +456,14 @@
     fx.width  = Math.round(r.width  * dpr);
     fx.height = Math.round(r.height * dpr);
 
-    const cols = ['#ffc95c', '#78d6e0', '#dff2f4', '#39b0c0'];
+    const cols = ['#ffd24a', '#ffffff', '#7cc6ff', '#ff8f6b'];   // sun, foam, sky, coral
     fxParts = [];
     for (let i = 0; i < 140; i++){
       fxParts.push({
         x: Math.random() * fx.width,
         y: fx.height * (1 + Math.random() * 0.25),   // start just below the frame
         vx: (Math.random() - .5) * 60 * dpr,
-        vy: -(Math.random() * 130 + 90) * dpr,       // rise like glowing plankton
+        vy: -(Math.random() * 130 + 90) * dpr,       // burst up like tossed confetti
         r: (Math.random() * 3 + 1.5) * dpr,
         c: cols[i % cols.length],
         born: 0, life: Math.random() * 1.4 + 1.7, ph: Math.random() * 6
@@ -480,7 +488,7 @@
       fxc.fillStyle = p.c;
       fxc.globalAlpha = a;
       fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill();
-      fxc.globalAlpha = a * .35;                     // bioluminescent halo
+      fxc.globalAlpha = a * .35;                     // soft glow
       fxc.beginPath(); fxc.arc(p.x, p.y, p.r * 2.6, 0, 7); fxc.fill();
     }
     fxc.globalAlpha = 1; fxc.globalCompositeOperation = 'source-over';
@@ -491,14 +499,15 @@
   // ---- update -----------------------------------------------------------
   function update(dt){
     dist += (state === 'playing' ? speed() : 26) * dt;
+    wingT += dt;
 
-    for (const p of snow){
+    for (const p of sparks){
       p.x -= (p.s + (state === 'playing' ? speed()*.12 : 4)) * dt;
-      if (p.x < -4){ p.x = W + 4; p.y = Math.random()*H; }
+      if (p.x < -4){ p.x = W + 4; p.y = SEA_TOP + Math.random()*(H - FLOOR - SEA_TOP); }
     }
-    for (const k of kelp){
-      k.x -= (state === 'playing' ? speed()*.22 : 6) * dt;
-      if (k.x < -k.w) { k.x = W + k.w; k.h = Math.random()*220+140; }
+    for (const k of clouds){
+      k.x -= (state === 'playing' ? speed()*.10 : 5) * dt;   // slow parallax drift
+      if (k.x < -k.s*2){ k.x = W + k.s*2; k.y = 24 + Math.random()*(SEA_TOP-80); }
     }
     if (shake > 0) shake = Math.max(0, shake - dt*36);
 
@@ -514,7 +523,7 @@
     const v = speed() * dt;
     for (const c of cols){
       c.x -= v;
-      if (!c.scored && c.x + c.w < FISH_X){
+      if (!c.scored && c.x + c.w < GULL_X){
         c.scored = true; score++;
         const next = levelFor(score);
         if (next !== level){
@@ -533,7 +542,7 @@
         blip(760, .1, .05);
       }
       // collision
-      if (FISH_X + R > c.x && FISH_X - R < c.x + c.w){
+      if (GULL_X + R > c.x && GULL_X - R < c.x + c.w){
         if (y - R < c.top || y + R > c.top + c.gap) return die();
       }
     }
@@ -555,69 +564,102 @@
     ctx.closePath();
   }
 
+  function puff(x, y, s){
+    ctx.beginPath();
+    ctx.arc(x, y, s, 0, 7);
+    ctx.arc(x + s*0.9, y + s*0.18, s*0.72, 0, 7);
+    ctx.arc(x - s*0.9, y + s*0.22, s*0.66, 0, 7);
+    ctx.arc(x + s*0.15, y - s*0.42, s*0.66, 0, 7);
+    ctx.fill();
+  }
+
   function drawColumn(c){
+    // weathered wooden pier post
     const g = ctx.createLinearGradient(c.x, 0, c.x + c.w, 0);
-    g.addColorStop(0, '#0b2634');
-    g.addColorStop(.45, '#16455a');
-    g.addColorStop(1, '#081d29');
+    g.addColorStop(0,  '#7a4d29');
+    g.addColorStop(.5, '#c58f57');
+    g.addColorStop(1,  '#6f4623');
     ctx.fillStyle = g;
 
-    // upper column (hangs from ceiling)
+    // upper post (drops from the top)
     ctx.save();
     ctx.translate(0, c.top); ctx.scale(1, -1);
-    roundRect(c.x, c.w, 0, c.top, 16);
+    roundRect(c.x, c.w, 0, c.top, 14);
     ctx.fill();
     ctx.restore();
 
-    // lower column
+    // lower post (rises from the sand)
     const by = c.top + c.gap;
     ctx.save();
     ctx.translate(0, by + (H - FLOOR - by)); ctx.scale(1, -1);
-    roundRect(c.x, c.w, 0, H - FLOOR - by, 16);
+    roundRect(c.x, c.w, 0, H - FLOOR - by, 14);
     ctx.fill();
     ctx.restore();
 
-    // lip highlights
-    ctx.fillStyle = 'rgba(120,214,224,.22)';
+    // sun-bleached caps at the gap edges
+    ctx.fillStyle = 'rgba(255,244,214,.55)';
     ctx.fillRect(c.x, c.top - 3, c.w, 3);
     ctx.fillRect(c.x, by, c.w, 3);
+    // soft shadow lip
+    ctx.fillStyle = 'rgba(60,35,15,.18)';
+    ctx.fillRect(c.x, c.top - 6, c.w, 3);
+    ctx.fillRect(c.x, by + 3, c.w, 3);
   }
 
-  function drawFish(){
+  function drawGull(){
     ctx.save();
-    ctx.translate(FISH_X, y);
-    ctx.rotate(tilt * .6);
+    ctx.translate(GULL_X, y);
+    ctx.rotate(tilt * .45);
 
-    // antenna + lantern bulb
-    ctx.strokeStyle = 'rgba(223,242,244,.6)'; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(4, -8);
-    ctx.quadraticCurveTo(20, -26, 26, -16);
-    ctx.stroke();
-    const bg = ctx.createRadialGradient(26, -16, 0, 26, -16, 16);
-    bg.addColorStop(0, 'rgba(255,201,92,1)');
-    bg.addColorStop(1, 'rgba(255,201,92,0)');
-    ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.arc(26, -16, 16, 0, 7); ctx.fill();
+    const beat = Math.sin(wingT * 16);          // -1..1 wingbeat
+    const lift = (beat + 1) / 2;                // 0..1
+
+    function wing(l){
+      ctx.beginPath();
+      ctx.moveTo(-1, -3);
+      ctx.quadraticCurveTo(-8, -10 - 14*l, -21, -6 - 20*l);
+      ctx.quadraticCurveTo(-10, 2 - 6*l, 2, 4);
+      ctx.closePath();
+    }
+
+    // far wing (behind body)
+    ctx.fillStyle = '#c7d7df';
+    wing(lift * 0.7 + 0.1); ctx.fill();
 
     // tail
-    ctx.fillStyle = '#1e6b7d';
+    ctx.fillStyle = '#eef4f8';
     ctx.beginPath();
-    ctx.moveTo(-10, 0); ctx.lineTo(-24, -9); ctx.lineTo(-24, 9);
+    ctx.moveTo(-R - 3, 2); ctx.lineTo(-R - 15, -3); ctx.lineTo(-R - 15, 8);
     ctx.closePath(); ctx.fill();
 
     // body
-    const bodyG = ctx.createLinearGradient(0, -R, 0, R);
-    bodyG.addColorStop(0, '#39b0c0');
-    bodyG.addColorStop(1, '#125a6c');
-    ctx.fillStyle = bodyG;
-    ctx.beginPath(); ctx.ellipse(0, 0, R + 4, R - 1, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fbfdff';
+    ctx.beginPath(); ctx.ellipse(0, 2, R + 5, R - 2, 0, 0, 7); ctx.fill();
+
+    // head
+    ctx.beginPath(); ctx.arc(R + 3, -6, 7.5, 0, 7); ctx.fill();
+
+    // beak
+    ctx.fillStyle = '#ff9e2c';
+    ctx.beginPath();
+    ctx.moveTo(R + 9, -8); ctx.lineTo(R + 22, -4.5); ctx.lineTo(R + 9, -1);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e5761c';                  // lower mandible shade
+    ctx.beginPath();
+    ctx.moveTo(R + 9, -4.5); ctx.lineTo(R + 22, -4.5); ctx.lineTo(R + 9, -1);
+    ctx.closePath(); ctx.fill();
 
     // eye
-    ctx.fillStyle = '#04121c';
-    ctx.beginPath(); ctx.arc(7, -3, 3.2, 0, 7); ctx.fill();
-    ctx.fillStyle = '#dff2f4';
-    ctx.beginPath(); ctx.arc(8, -4, 1.1, 0, 7); ctx.fill();
+    ctx.fillStyle = '#132f40';
+    ctx.beginPath(); ctx.arc(R + 5, -8, 1.7, 0, 7); ctx.fill();
+
+    // near wing (in front, greyer + dark tip)
+    ctx.fillStyle = '#dbe6ec';
+    wing(lift); ctx.fill();
+    ctx.fillStyle = '#5f7683';
+    ctx.beginPath();
+    ctx.arc(-19, -6 - 20*lift, 3, 0, 7); ctx.fill();
+
     ctx.restore();
   }
 
@@ -625,55 +667,59 @@
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
 
-    // water
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0e3b52');
-    sky.addColorStop(.55, '#07202f');
-    sky.addColorStop(1, '#030d15');
+    // sky
+    const sky = ctx.createLinearGradient(0, 0, 0, SEA_TOP);
+    sky.addColorStop(0, '#4fb0ef');
+    sky.addColorStop(1, '#bfe6ff');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(-20, -20, W + 40, SEA_TOP + 20);
 
-    // far kelp silhouettes
-    ctx.fillStyle = 'rgba(3,20,30,.75)';
-    for (const k of kelp){
-      const sway = Math.sin(dist*0.006 + k.ph) * 10;
-      ctx.beginPath();
-      ctx.moveTo(k.x, H - FLOOR);
-      ctx.quadraticCurveTo(k.x + sway, H - FLOOR - k.h*.6, k.x + sway*1.6, H - FLOOR - k.h);
-      ctx.lineTo(k.x + sway*1.6 + k.w*.4, H - FLOOR - k.h);
-      ctx.quadraticCurveTo(k.x + sway + k.w, H - FLOOR - k.h*.6, k.x + k.w, H - FLOOR);
-      ctx.closePath(); ctx.fill();
+    // sun glow + core (sky only; sea/sand painted over the lower glow)
+    const sunX = W * 0.76, sunY = H * 0.15;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 160);
+    sg.addColorStop(0,  'rgba(255,244,190,.95)');
+    sg.addColorStop(.25,'rgba(255,214,90,.5)');
+    sg.addColorStop(1,  'rgba(255,214,90,0)');
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, 7); ctx.fill();
+
+    // drifting clouds
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    for (const k of clouds){
+      const bob = Math.sin(dist*0.004 + k.ph) * 4;
+      puff(k.x, k.y + bob, k.s);
     }
 
+    // sea
+    const seaG = ctx.createLinearGradient(0, SEA_TOP, 0, H - FLOOR);
+    seaG.addColorStop(0, '#7fcfe6');
+    seaG.addColorStop(1, '#2b86ad');
+    ctx.fillStyle = seaG;
+    ctx.fillRect(-20, SEA_TOP, W + 40, (H - FLOOR) - SEA_TOP + 2);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';    // shoreline foam at the horizon
+    ctx.fillRect(-20, SEA_TOP, W + 40, 2);
+
+    // sea sparkle
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (const p of sparks){ ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+
+    // posts
     for (const c of cols) drawColumn(c);
 
-    // lantern light pool — the fish reveals the reef around it
-    if (state !== 'ready'){
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const lg = ctx.createRadialGradient(FISH_X + 20, y - 10, 6, FISH_X + 20, y - 10, 210);
-      lg.addColorStop(0, 'rgba(255,201,92,.30)');
-      lg.addColorStop(.4, 'rgba(120,214,224,.10)');
-      lg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = lg;
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
-    }
+    // beach
+    const sandG = ctx.createLinearGradient(0, H - FLOOR, 0, H);
+    sandG.addColorStop(0, '#f6e2ad');
+    sandG.addColorStop(1, '#e4c07d');
+    ctx.fillStyle = sandG;
+    ctx.fillRect(-20, H - FLOOR, W + 40, FLOOR + 20);
+    ctx.fillStyle = 'rgba(150,110,60,.30)';     // damp sand at the waterline
+    ctx.fillRect(-20, H - FLOOR, W + 40, 2);
 
-    // marine snow
-    ctx.fillStyle = 'rgba(223,242,244,.34)';
-    for (const p of snow){ ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
-
-    // seabed
-    const fg = ctx.createLinearGradient(0, H - FLOOR, 0, H);
-    fg.addColorStop(0, '#0d3546');
-    fg.addColorStop(1, '#04141d');
-    ctx.fillStyle = fg;
-    ctx.fillRect(0, H - FLOOR, W, FLOOR);
-    ctx.fillStyle = 'rgba(120,214,224,.2)';
-    ctx.fillRect(0, H - FLOOR, W, 1.5);
-
-    if (state !== 'ready') drawFish();
+    if (state !== 'ready') drawGull();
   }
 
   // ---- loop -------------------------------------------------------------
