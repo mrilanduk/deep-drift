@@ -398,12 +398,15 @@
       });
       if (r.ok){
         const d = await r.json();
-        // boardScores still holds the pre-submit board. Celebrate only when this
-        // run seizes #1 from someone else — not when you extend your own lead.
+        // boardScores still holds the pre-submit board. d.score is the device's
+        // stored best: score >= d.score means THIS run set it (a genuine record),
+        // not a worse resubmit that the server ignored.
         const wasLeader = boardScores[0] && boardScores[0].id === d.id;
         myId = d.id;
         submitRow.hidden = true;
-        if (d.rank === 1 && !wasLeader) celebrate(boardScores.length ? 'lead' : 'first');
+        if (d.rank === 1 && score >= d.score){
+          celebrate(!boardScores.length ? 'first' : wasLeader ? 'record' : 'lead');
+        }
         await loadBoard();
       } else {
         submitBtn.disabled = false; submitBtn.textContent = 'Retry';
@@ -431,7 +434,10 @@
   }
 
   function celebrate(kind){
-    megaText.textContent = kind === 'first' ? 'First to dive the deep' : 'New leader of the deep';
+    megaText.textContent =
+      kind === 'first'  ? 'First to dive the deep' :
+      kind === 'record' ? 'New deepest run'        :
+                          'New leader of the deep';
     mega.classList.remove('show'); void mega.offsetWidth; mega.classList.add('show');
     setTimeout(() => mega.classList.remove('show'), 2600);
     fanfare();
