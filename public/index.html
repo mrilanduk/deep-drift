@@ -270,7 +270,11 @@
   const BASE_SPEED = 172, PIPES_PER_LEVEL = 5, SPEED_STEP = 0.3, MAX_MUL = 2.5;
 
   let state = 'ready', y, vy, tilt, cols, score, best = 0, dist, shake, level, wingT = 0;
-  let sparks = [], clouds = [];
+  let sparks = [], clouds = [], bathers = [];
+
+  const TOWELS = ['#e8556d', '#3d8bd4', '#f5a623', '#5cc98f', '#d46cae'];
+  const SKINS  = ['#eab890', '#c98a5f', '#f0cba3', '#9c6a45'];
+  const SUITS  = ['#ffffff', '#1b3b57', '#e8556d', '#2a9d8f'];
 
   function seed(){
     sparks = [];
@@ -284,6 +288,17 @@
     clouds = [];
     for (let i = 0; i < 6; i++)
       clouds.push({x: Math.random()*W, y: 24 + Math.random()*(SEA_TOP-80), s: Math.random()*16+16, ph: Math.random()*6});
+    bathers = [];
+    const nb = reduced ? 2 : 4;
+    for (let i = 0; i < nb; i++)
+      bathers.push({
+        x: Math.random()*W + i*150,
+        towel: TOWELS[i % TOWELS.length],
+        skin:  SKINS[(i*3) % SKINS.length],
+        suit:  SUITS[(i*2) % SUITS.length],
+        flip:  Math.random() < 0.5 ? 1 : -1,
+        sit:   Math.random() < 0.35
+      });
   }
 
   function reset(){
@@ -535,6 +550,14 @@
       k.x -= (state === 'playing' ? speed()*.10 : 5) * dt;   // slow parallax drift
       if (k.x < -k.s*2){ k.x = W + k.s*2; k.y = 24 + Math.random()*(SEA_TOP-80); }
     }
+    for (const b of bathers){
+      b.x -= (state === 'playing' ? speed() : 22) * dt;      // foreground: full ground speed
+      if (b.x < -30){
+        b.x = W + 40 + Math.random()*150;
+        b.flip = Math.random() < 0.5 ? 1 : -1;
+        b.sit  = Math.random() < 0.35;
+      }
+    }
     if (shake > 0) shake = Math.max(0, shake - dt*36);
 
     if (state !== 'playing') return;
@@ -689,6 +712,40 @@
     ctx.restore();
   }
 
+  function drawBather(b){
+    const y0 = H - FLOOR + 40;                 // towel baseline, on the sand
+    ctx.save();
+    ctx.translate(b.x, y0);
+    ctx.scale(b.flip, 1);
+
+    // towel (soft shadow + bright colour + a white stripe)
+    ctx.fillStyle = 'rgba(120,85,45,.18)';
+    roundRect(-21, 42, 3, 12, 3); ctx.fill();
+    ctx.fillStyle = b.towel;
+    roundRect(-20, 40, 0, 12, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.45)';
+    ctx.fillRect(-20, 4, 40, 2);
+
+    if (b.sit){
+      // sitting up
+      ctx.fillStyle = b.skin;
+      ctx.beginPath(); ctx.ellipse(-1, -6, 5, 8, 0, 0, 7); ctx.fill();   // torso
+      ctx.beginPath(); ctx.arc(-1, -16, 4, 0, 7); ctx.fill();           // head
+      ctx.strokeStyle = b.skin; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-1, -1); ctx.lineTo(15, 0); ctx.stroke();  // legs out
+      ctx.fillStyle = b.suit;
+      ctx.fillRect(-5, -7, 8, 6);
+    } else {
+      // lying flat
+      ctx.fillStyle = b.skin;
+      ctx.beginPath(); ctx.ellipse(-1, -3, 13, 4.5, 0, 0, 7); ctx.fill(); // body
+      ctx.beginPath(); ctx.arc(13, -4, 4, 0, 7); ctx.fill();             // head
+      ctx.fillStyle = b.suit;
+      ctx.fillRect(-8, -6, 6, 5.5);                                      // swimsuit
+    }
+    ctx.restore();
+  }
+
   function draw(){
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
@@ -744,6 +801,9 @@
     ctx.fillRect(-20, H - FLOOR, W + 40, FLOOR + 20);
     ctx.fillStyle = 'rgba(150,110,60,.30)';     // damp sand at the waterline
     ctx.fillRect(-20, H - FLOOR, W + 40, 2);
+
+    // sunbathers dotted along the beach
+    for (const b of bathers) drawBather(b);
 
     if (state !== 'ready') drawGull();
   }

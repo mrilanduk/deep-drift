@@ -15,9 +15,10 @@ RUN npm install --omit=dev && npm cache clean --force
 COPY server.js ./
 COPY public/ ./public/
 
-# Volume mount point for the SQLite file (Coolify: add persistent storage -> /data).
+# SQLite lives in /data. Attach a Coolify persistent volume to /data so scores
+# survive redeploys. Deliberately NO `VOLUME` directive: it only spawns throwaway
+# anonymous volumes that Coolify recreates empty on every deploy.
 RUN mkdir -p /data
-VOLUME ["/data"]
 
 EXPOSE 3000
 
