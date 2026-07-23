@@ -1,16 +1,27 @@
-# Deep Drift — static canvas game served by nginx.
-# Coolify build pack: "Dockerfile". Serves on 3000 with a /healthz endpoint.
-FROM nginx:1.27-alpine
+# Deep Drift — Express serves the game + a SQLite-backed leaderboard on port 3000.
+# Coolify build pack: "Dockerfile". Persist /data with a volume or scores reset on redeploy.
+FROM node:20-bookworm-slim
 
-# Drop the default site, install ours.
-RUN rm /etc/nginx/conf.d/default.conf
-COPY nginx.conf /etc/nginx/conf.d/deep-drift.conf
-COPY public/ /usr/share/nginx/html/
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV DB_PATH=/data/deepdrift.db
+
+# Install deps first for better layer caching. better-sqlite3 uses prebuilt
+# binaries on node20/glibc, so no compiler toolchain is needed here.
+COPY package.json ./
+RUN npm install --omit=dev && npm cache clean --force
+
+COPY server.js ./
+COPY public/ ./public/
+
+# Volume mount point for the SQLite file (Coolify: add persistent storage -> /data).
+RUN mkdir -p /data
+VOLUME ["/data"]
 
 EXPOSE 3000
 
-# Matches the healthcheck in docker-compose.yml. wget ships with alpine's busybox.
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -q --spider http://127.0.0.1:3000/healthz || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD node -e "require('http').get('http://127.0.0.1:3000/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "server.js"]

@@ -1,42 +1,60 @@
 # Deep Drift
 
-A single-file HTML5 canvas game. You are a lantern fish rising through a dark
-reef — flap to stay in the gaps, and the reef speeds up every level. No build
-step, no dependencies: the whole game lives in [`public/index.html`](public/index.html).
+An HTML5 canvas game with a worldwide leaderboard. You're a lantern fish rising
+through a dark reef — flap to stay in the gaps, and the reef speeds up every
+level. The game itself is a single file ([`public/index.html`](public/index.html));
+a small Express server serves it and stores high scores in SQLite.
 
-## Play locally
-
-Just open the file, or serve the folder:
+## Run locally
 
 ```bash
-# any static server works
-python -m http.server 3000 --directory public
-# then visit http://localhost:3000
+npm install
+npm start
+# http://localhost:3000   ·   health: http://localhost:3000/healthz
 ```
+
+Scores land in `./data/deepdrift.db` by default (override with `DB_PATH`).
+
+## API
+
+| Method | Path                  | Body / query               | Returns                                  |
+|--------|-----------------------|----------------------------|------------------------------------------|
+| `GET`  | `/healthz`            | —                          | `ok`                                     |
+| `GET`  | `/api/scores`         | `?limit=1..100` (def. 20)  | `{ scores: [{id,name,score,level}] }`    |
+| `POST` | `/api/scores`         | `{ name, score, level }`   | `{ id, rank, name, score, level }`       |
+
+Server-side guards: scores must be integers in `0..100000`, names are trimmed to
+16 chars and stripped of markup, and writes are rate-limited per IP.
+
+> **Note on cheating:** scores are submitted by the browser, so a determined user
+> can forge them — that's unavoidable for a client-only game. The limits above stop
+> casual nonsense, not a scripted client.
 
 ## Run with Docker
 
 ```bash
 docker build -t deep-drift .
-docker run --rm -p 3000:3000 deep-drift
-# http://localhost:3000   ·   health: http://localhost:3000/healthz
+docker run --rm -p 3000:3000 -v deepdrift-data:/data deep-drift
+# http://localhost:3000
 ```
 
-The image is `nginx:alpine` serving the static files on port **3000**, with a
-`/healthz` endpoint (returns `ok`) for container health checks.
+The image (`node:20-bookworm-slim`) serves on port **3000** and keeps its SQLite
+database in `/data`. Mount a volume there or scores vanish when the container is
+recreated.
 
 ## Deploy on Coolify
 
 1. **New Resource → based on this Git repository.**
-2. Build pack: **Dockerfile** (the repo root `Dockerfile` is auto-detected).
-3. Set the app's **Ports Exposes** to `3000`.
-4. Assign a domain — Coolify's Traefik proxy handles TLS.
-5. Deploy. The healthcheck baked into the Dockerfile hits `/healthz`.
+2. Build pack: **Dockerfile** (auto-detected). Port **3000** matches Coolify's
+   default, so there's nothing to change under Network.
+3. **Storages → add a persistent volume** mapped to **`/data`**. This is the part
+   people forget — without it, every redeploy wipes the leaderboard.
+4. Assign a domain (Traefik handles TLS) and deploy.
 
-Prefer the **Docker Compose** build pack instead? Point it at
-[`docker-compose.yml`](docker-compose.yml) — it exposes 3000 and wires the
-domain through the `SERVICE_FQDN_DEEPDRIFT_3000` magic variable.
+Prefer the **Docker Compose** build pack? Point it at
+[`docker-compose.yml`](docker-compose.yml) — it declares the `deepdrift-data`
+volume and the `SERVICE_FQDN_DEEPDRIFT_3000` domain variable for you.
 
 ## Controls
 
-`Space` / click / tap to rise. That's the whole game.
+`Space` / click / tap to rise. On game over, enter a name to post your score.

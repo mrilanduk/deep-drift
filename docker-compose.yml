@@ -1,5 +1,6 @@
 # Only needed if you pick Coolify's "Docker Compose" build pack.
-# With the "Dockerfile" build pack you can ignore this file entirely.
+# With the "Dockerfile" build pack you can ignore this file entirely, but you must
+# still add a persistent volume mapped to /data in the Coolify UI for scores to survive.
 services:
   deep-drift:
     build:
@@ -10,11 +11,17 @@ services:
       # Coolify generates the domain and wires up Traefik from this magic var.
       # Format: SERVICE_FQDN_<SERVICENAME>_<PORT>
       - SERVICE_FQDN_DEEPDRIFT_3000
+      - DB_PATH=/data/deepdrift.db
     expose:
       - "3000"
+    volumes:
+      - deepdrift-data:/data
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/healthz"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 30s
       timeout: 3s
       retries: 3
-      start_period: 5s
+      start_period: 10s
+
+volumes:
+  deepdrift-data:

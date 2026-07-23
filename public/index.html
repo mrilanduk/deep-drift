@@ -102,6 +102,29 @@
   button:focus-visible{outline:2px solid var(--lantern); outline-offset:3px}
   .hint{position:absolute; bottom:18px; left:0; right:0; text-align:center;
         font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:rgba(223,242,244,.3)}
+
+  /* leaderboard */
+  .submit{display:flex; gap:8px; width:100%; max-width:320px; pointer-events:auto}
+  .submit input{
+    flex:1; min-width:0;
+    background:rgba(223,242,244,.06); border:1px solid rgba(223,242,244,.18);
+    border-radius:999px; padding:10px 16px;
+    color:var(--foam); font:inherit; font-size:13px;
+  }
+  .submit input::placeholder{color:rgba(223,242,244,.35)}
+  .submit input:focus{outline:none; border-color:rgba(255,201,92,.55)}
+  .submit button{margin-top:0; padding:10px 18px}
+  .lb-title{font-size:10px; letter-spacing:.3em; text-transform:uppercase; color:var(--dim)}
+  .lb{width:100%; max-width:320px; pointer-events:auto;
+      display:flex; flex-direction:column; gap:2px; max-height:34vh; overflow-y:auto}
+  .lb-entry{display:flex; align-items:center; gap:10px; padding:6px 10px;
+            font-size:13px; border-radius:8px}
+  .lb-entry .rk{width:24px; text-align:right; color:var(--dim); font-variant-numeric:tabular-nums}
+  .lb-entry .nm{flex:1; min-width:0; text-align:left; overflow:hidden;
+                text-overflow:ellipsis; white-space:nowrap}
+  .lb-entry .sc{color:var(--lantern); font-variant-numeric:tabular-nums}
+  .lb-entry.me{background:rgba(255,201,92,.13)}
+  .lb-msg{font-size:12px; color:var(--dim)}
 </style>
 </head>
 <body>
@@ -126,6 +149,13 @@
     <h2 id="overTitle">You struck the reef.</h2>
     <div class="rule"></div>
     <p id="overStats">Cleared 0.</p>
+    <div class="submit" id="submitRow" hidden>
+      <input id="nameInput" maxlength="16" placeholder="Your name"
+             autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="submitBtn">Submit</button>
+    </div>
+    <div class="lb-title" id="boardTitle" hidden>Deepest divers</div>
+    <div class="lb" id="board"></div>
     <button id="againBtn">Dive again</button>
   </div>
 </div>
@@ -143,6 +173,11 @@
   const overCard  = document.getElementById('over');
   const overTitle = document.getElementById('overTitle');
   const overStats = document.getElementById('overStats');
+  const submitRow = document.getElementById('submitRow');
+  const nameInput = document.getElementById('nameInput');
+  const submitBtn = document.getElementById('submitBtn');
+  const boardTitle = document.getElementById('boardTitle');
+  const boardEl   = document.getElementById('board');
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -233,6 +268,15 @@
       : 'Cleared ' + score + '. Best is ' + best + '.') + ' Reached level ' + level + '.';
     scoreEl.hidden = true; levelEl.hidden = true;
     overCard.hidden = false;
+
+    // leaderboard: let a scoring run submit; always show the board
+    myId = null;
+    submitRow.hidden = score <= 0;
+    if (score > 0){
+      nameInput.value = (localStorage.getItem('dd_name') || '').slice(0, 16);
+      submitBtn.disabled = false; submitBtn.textContent = 'Submit';
+    }
+    loadBoard();
   }
   function paintScore(){
     scoreEl.firstChild.nodeValue = score;
@@ -252,10 +296,81 @@
   document.getElementById('stage').addEventListener('pointerdown', e => { e.preventDefault(); flap(); });
   addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code === 'ArrowUp'){
+      const tag = document.activeElement.tagName;
+      if (tag === 'INPUT') return;          // typing a name, don't hijack space
       e.preventDefault();
       if (state === 'playing') flap();
-      else if (document.activeElement.tagName !== 'BUTTON') begin();
+      else if (tag !== 'BUTTON') begin();
     }
+  });
+
+  // ---- leaderboard ------------------------------------------------------
+  let myId = null, submitting = false;
+
+  function esc(s){
+    return String(s).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  }
+
+  function renderBoard(scores){
+    boardTitle.hidden = false;
+    if (!scores || !scores.length){
+      boardEl.innerHTML = '<div class="lb-msg">No dives logged yet — be the first.</div>';
+      return;
+    }
+    boardEl.innerHTML = scores.map((s, i) =>
+      '<div class="lb-entry' + (s.id === myId ? ' me' : '') + '">' +
+        '<span class="rk">' + (i + 1) + '</span>' +
+        '<span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="sc">' + s.score + '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  async function loadBoard(){
+    boardTitle.hidden = false;
+    boardEl.innerHTML = '<div class="lb-msg">Sounding the depths…</div>';
+    try {
+      const r = await fetch('/api/scores?limit=10');
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      renderBoard(d.scores);
+    } catch (e) {
+      boardEl.innerHTML = '<div class="lb-msg">Leaderboard offline.</div>';
+    }
+  }
+
+  async function submitScore(){
+    if (submitting) return;
+    const name = nameInput.value.trim();
+    if (!name){ nameInput.focus(); return; }
+    submitting = true;
+    submitBtn.disabled = true; submitBtn.textContent = '…';
+    try {
+      localStorage.setItem('dd_name', name);
+      const r = await fetch('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, score, level })
+      });
+      if (r.ok){
+        const d = await r.json();
+        myId = d.id;
+        submitRow.hidden = true;
+        await loadBoard();
+      } else {
+        submitBtn.disabled = false; submitBtn.textContent = 'Retry';
+      }
+    } catch (e) {
+      submitBtn.disabled = false; submitBtn.textContent = 'Retry';
+    }
+    submitting = false;
+  }
+
+  submitBtn.addEventListener('click', e => { e.stopPropagation(); submitScore(); });
+  nameInput.addEventListener('pointerdown', e => e.stopPropagation());
+  nameInput.addEventListener('keydown', e => {
+    e.stopPropagation();                    // keep space/enter out of the game loop
+    if (e.key === 'Enter'){ e.preventDefault(); submitScore(); }
   });
 
   // ---- update -----------------------------------------------------------
