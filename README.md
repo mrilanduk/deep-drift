@@ -21,10 +21,17 @@ Scores land in `./data/deepdrift.db` by default (override with `DB_PATH`).
 |--------|-----------------------|----------------------------|------------------------------------------|
 | `GET`  | `/healthz`            | —                          | `ok`                                     |
 | `GET`  | `/api/scores`         | `?limit=1..100` (def. 20)  | `{ scores: [{id,name,score,level}] }`    |
-| `POST` | `/api/scores`         | `{ name, score, level }`   | `{ id, rank, name, score, level }`       |
+| `POST` | `/api/scores`         | `{ name, score, level, device }` | `{ id, rank, name, score, level }` |
 
 Server-side guards: scores must be integers in `0..100000`, names are trimmed to
 16 chars and stripped of markup, and writes are rate-limited per IP.
+
+**One entry per device.** The browser generates a stable `device` id (kept in
+`localStorage`) and sends it with each score. The server keeps only that device's
+**best** run — resubmitting updates the existing row instead of adding a new one,
+so a single player can't flood the board. It's per-device, not per-person: a new
+browser, a second phone, or cleared site data counts as a new device. True
+per-person would need accounts.
 
 > **Note on cheating:** scores are submitted by the browser, so a determined user
 > can forge them — that's unavoidable for a client-only game. The limits above stop

@@ -18,12 +18,30 @@ db.exec(`
     name       TEXT    NOT NULL,
     score      INTEGER NOT NULL,
     level      INTEGER NOT NULL DEFAULT 1,
+    device_id  TEXT,
     created_at TEXT    NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores(score DESC, id ASC);
 `);
 
+// Migrate databases created before device_id existed.
+const hasDevice = db.prepare('PRAGMA table_info(scores)').all().some(c => c.name === 'device_id');
+if (!hasDevice) db.exec('ALTER TABLE scores ADD COLUMN device_id TEXT');
+// One row per device. SQLite treats NULLs as distinct, so legacy device-less rows coexist.
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_scores_device ON scores(device_id)');
+
 const insertScore = db.prepare('INSERT INTO scores (name, score, level) VALUES (?, ?, ?)');
+// Keep a device's best score: update only lifts the score, always refreshes the name.
+const upsertScore = db.prepare(`
+  INSERT INTO scores (name, score, level, device_id)
+  VALUES (@name, @score, @level, @device)
+  ON CONFLICT(device_id) DO UPDATE SET
+    name       = excluded.name,
+    level      = CASE WHEN excluded.score > scores.score THEN excluded.level ELSE scores.level END,
+    created_at = CASE WHEN excluded.score > scores.score THEN datetime('now') ELSE scores.created_at END,
+    score      = MAX(scores.score, excluded.score)
+`);
+const getByDevice = db.prepare('SELECT id, name, score, level FROM scores WHERE device_id = ?');
 const topScores   = db.prepare('SELECT id, name, score, level FROM scores ORDER BY score DESC, id ASC LIMIT ?');
 // A row outranks another with a higher score, or an equal score submitted earlier (smaller id).
 const rankOf      = db.prepare('SELECT COUNT(*) AS c FROM scores WHERE score > ? OR (score = ? AND id < ?)');
@@ -71,10 +89,22 @@ app.post('/api/scores', (req, res) => {
     .trim()
     .slice(0, 16) || 'anon';
 
-  const info = insertScore.run(name, score, level);
-  const id = Number(info.lastInsertRowid);
-  const rank = rankOf.get(score, score, id).c + 1;
-  res.status(201).json({ id, rank, name, score, level });
+  // Opaque per-device id from the browser; only safe chars, capped length.
+  const device = (typeof body.device === 'string'
+    ? body.device.replace(/[^\w.\-]/g, '').slice(0, 64)
+    : '') || null;
+
+  let row;
+  if (device) {
+    upsertScore.run({ name, score, level, device });
+    row = getByDevice.get(device);            // may hold a previous, higher best
+  } else {
+    const info = insertScore.run(name, score, level);
+    row = { id: Number(info.lastInsertRowid), name, score, level };
+  }
+
+  const rank = rankOf.get(row.score, row.score, row.id).c + 1;
+  res.status(201).json({ id: row.id, rank, name: row.name, score: row.score, level: row.level });
 });
 
 // --- static game ----------------------------------------------------------
